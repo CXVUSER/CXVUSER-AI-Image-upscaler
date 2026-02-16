@@ -124,7 +124,7 @@ void PipeLine::paste_faces_to_input_image(const cv::Mat &restored_face, cv::Mat 
         ncnn::Mat bg_upsamplencnn(restored_face.cols * ups_f, restored_face.rows * ups_f,
                                   (size_t) restored_face.channels(), restored_face.channels());
 
-        fprintf(stderr, "Upsample face start...\n");
+        fprintf(stderr, "Upscale face after restoring start...\n");
 
         face_upsampler->process(bg_presample, bg_upsamplencnn);
         cv::Mat dummy(bg_upsamplencnn.h, bg_upsamplencnn.w,
@@ -137,7 +137,7 @@ void PipeLine::paste_faces_to_input_image(const cv::Mat &restored_face, cv::Mat 
         trans_matrix_inv.at<double>(0, 2) -= 0.5 / (ups_f + 1) + 0.1;
         trans_matrix_inv.at<double>(1, 2) -= 0.5 / (ups_f + 1) + 0.1;
 
-        fprintf(stderr, "Upsample face finish...\n");
+        fprintf(stderr, "Upscale face after restoring finish...\n");
     }
 
     cv::Mat inv_restored;
@@ -411,10 +411,10 @@ cv::Mat PipeLine::inferFaceModel(
     // Run the session to get inference results.
     Ort::RunOptions runOpts;
 
-    fwprintf(stderr, L"Processing %s model...\n", pipe.face_model.c_str());
+    fwprintf(stderr, L"Processing %s face restore model...\n", pipe.face_model.c_str());
 
     ortSession->Run(runOpts, bindings);
-    fprintf(stderr, "Processing onnx model finished...\n");
+    fprintf(stderr, "Processing face restore model finished...\n");
     bindings.SynchronizeOutputs();
 
     return tensor2image((float *) bindings.GetOutputValues()[0].GetTensorRawData(), outputShape);
@@ -521,8 +521,11 @@ cv::Mat PipeLine::Apply(const cv::Mat &input_img) {
         }
     }
 
-    if (2 == pipe.Colorize)
+    if (2 == pipe.Colorize) {
+        fwprintf(stderr, L"Colorize image...\n");
         color->process(img_upsample, img_upsample);
+        fwprintf(stderr, L"Colorize image finished...\n");
+    }
 
     if (!img_alpha.empty()) {
         cv::resize(img_alpha, img_alpha, cv::Size(img_upsample.cols, img_upsample.rows), 0, 0, cv::InterpolationFlags::INTER_CUBIC);
@@ -626,9 +629,9 @@ int PipeLine::load_face_model(PipelineConfig_t &cfg) {
         delete ortSession;
         ortSession = nullptr;
     }
-    fwprintf(stderr, L"Loading onnx model...\n");
+    fwprintf(stderr, L"Loading face restore model...\n");
     ortSession = new Ort::Session(*env, path.c_str(), *sessionOptions);
-    fwprintf(stderr, L"Loading onnx model finished...\n");
+    fwprintf(stderr, L"Loading face restore model finished...\n");
 };
 
 int PipeLine::load_face_up_model(PipelineConfig_t &cfg) {
